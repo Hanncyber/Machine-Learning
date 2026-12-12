@@ -26,3 +26,7 @@ python experiments/classification_improvement/src/run_phase4_selection_dr.py
 python experiments/classification_improvement/src/run_phase5_optimization.py
 python experiments/classification_improvement/src/run_phase6_ensembles.py
 ```
+
+### Compare PCA and LDA Across All Models
+
+Run `python experiments/classification_improvement/src/run_phase4_pca_lda_all_models.py` to compare the original feature representation, PCA (95% explained variance), and one-component LDA for all nine Phase 3 classifiers. It uses Tier A features and grouped 3-fold CV; all encoders and reducers are fitted within each training fold, and the final test set is not used. The run writes per-configuration metrics to `results/pca_lda_all_models/pca_lda_all_models.csv` and ROC-AUC differences to `results/pca_lda_all_models/pca_lda_differences.csv`. Re-run promising candidates with 5-fold CV before making a final choice.
