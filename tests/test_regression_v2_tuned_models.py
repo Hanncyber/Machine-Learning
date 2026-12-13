@@ -10,6 +10,11 @@ from hotel_booking.regression.models_v2.catboost_tuned import (
     build_catboost_tuned_pipeline,
     run_catboost_tuned_cv,
 )
+from hotel_booking.regression.models_v2.hgbr_tuned import (
+    HGBR_TUNED_PARAMS,
+    build_hgbr_tuned_pipeline,
+    run_hgbr_tuned_cv,
+)
 from hotel_booking.regression.models_v2.lightgbm_tuned import (
     LIGHTGBM_TUNED_PARAMS,
     build_lightgbm_tuned_pipeline,
@@ -49,6 +54,10 @@ def _make_synthetic_v2_df(n_rows: int = 80, seed: int = 42) -> pd.DataFrame:
 
 
 def test_tuned_pipelines_accept_custom_params() -> None:
+    hgbr_pipe = build_hgbr_tuned_pipeline({"max_iter": 250})
+    assert hgbr_pipe.named_steps["model"].max_iter == 250
+    assert hgbr_pipe.named_steps["model"].max_leaf_nodes == HGBR_TUNED_PARAMS["max_leaf_nodes"]
+
     xgb_pipe = build_xgboost_tuned_pipeline({"n_estimators": 500})
     assert xgb_pipe.named_steps["model"].n_estimators == 500
     assert xgb_pipe.named_steps["model"].max_depth == XGBOOST_TUNED_PARAMS["max_depth"]
@@ -67,6 +76,12 @@ def test_standalone_tuned_cv_runners_smoke(tmp_path: Path) -> None:
     csv_path = tmp_path / "synthetic_v2_train.csv"
     df.to_csv(csv_path, index=False)
 
+    hgbr_res = run_hgbr_tuned_cv(
+        train_path=csv_path,
+        params={"max_iter": 15, "min_samples_leaf": 5},
+        n_splits=2,
+        output_path=tmp_path / "hgbr.json",
+    )
     xgb_res = run_xgboost_tuned_cv(
         train_path=csv_path,
         params={"n_estimators": 15},
@@ -75,7 +90,7 @@ def test_standalone_tuned_cv_runners_smoke(tmp_path: Path) -> None:
     )
     lgb_res = run_lightgbm_tuned_cv(
         train_path=csv_path,
-        params={"n_estimators": 15},
+        params={"n_estimators": 15, "min_child_samples": 5},
         n_splits=2,
         output_path=tmp_path / "lgb.json",
     )
@@ -86,7 +101,7 @@ def test_standalone_tuned_cv_runners_smoke(tmp_path: Path) -> None:
         output_path=tmp_path / "cb.json",
     )
 
-    for res in (xgb_res, lgb_res, cb_res):
+    for res in (hgbr_res, xgb_res, lgb_res, cb_res):
         assert res["stage"] == "tuned_cv_eval"
         assert res["cv_protocol"]["test_set_accessed"] is False
         assert res["metrics"]["val_rmse_mean"] > 0.0

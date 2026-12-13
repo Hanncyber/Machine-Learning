@@ -1,4 +1,8 @@
-"""Tuned Model 3: Optuna-tuned CatBoostRegressor with native categorical handling on V2.
+"""Tuned Model 2 (<= 15% Relative-Gap Winner): CatBoostRegressor with native categoricals on V2.
+
+Selected #2 by our constrained Optuna dual search (|Val - Train| / Val <= 15% on 3.0x IQR V2):
+- 5-Fold CV : Train=12.1518 | Val=13.8456 | Gap=+1.6938 (+12.23%)
+- Held-Out  : Train=12.1040 | Test=14.0138 | Gap=+1.9098 (+13.63%) | MAE=8.4996 | R2=0.8716
 
 Edit any value in ``CATBOOST_TUNED_PARAMS`` below and run this file directly to evaluate
 via 5-fold KFold CV strictly on ``regression_v2_train.csv`` (held-out test untouched).
@@ -42,13 +46,14 @@ DEFAULT_OUTPUT_PATH = V2_MODEL_RESULTS_DIR / "catboost_tuned_eval_cv.json"
 
 CATBOOST_TUNED_PARAMS: dict[str, Any] = {
     "loss_function": "RMSE",
-    "iterations": 2200,
-    "learning_rate": 0.06902851863975029,
-    "depth": 8,
-    "l2_leaf_reg": 1.0636066512540283,
-    "random_strength": 2.7652378632447703,
-    "rsm": 0.8997327922401265,
-    "bagging_temperature": 0.21233911067827616,
+    "eval_metric": "RMSE",
+    "iterations": 1600,
+    "learning_rate": 0.065,
+    "depth": 7,
+    "l2_leaf_reg": 12.0,
+    "random_strength": 2.5,
+    "rsm": 0.8,
+    "bagging_temperature": 0.5,
     "border_count": 128,
     "cat_features": list(V2_CATEGORICAL_FEATURES),
     "random_seed": DEFAULT_RANDOM_STATE,
