@@ -1,19 +1,3 @@
-"""Locked V2 Final Model: <= 15% Relative-Gap Top-3 Equal Ensemble (HGBR + CatBoost + LightGBM).
-
-Selected by our constrained Optuna dual search (|Val - Train| / Val <= 15%, dead-center of the
-healthy 5%-25% generalization band) on the finalized 3.0x IQR V2 dataset (37,501 train / 9,376
-test unique 25-feature paid profiles, ADR <= 284.91, 0.00% twins):
-
-- #1 HistGradientBoosting : 13.8424 CV | 13.9660 Test | Te-Tr=+14.89% | MAE=8.4320 | R2=0.8725
-- #2 CatBoostRegressor    : 13.8456 CV | 14.0138 Test | Te-Tr=+13.63% | MAE=8.4996 | R2=0.8716
-- #3 LGBMRegressor        : 13.8726 CV | 14.0263 Test | Te-Tr=+14.78% | MAE=8.2891 | R2=0.8714
-- FINAL 3-Model Ensemble  : 13.6007 CV | 13.7754 Test | Te-Tr=+14.71% | MAE=8.1993 | R2=0.8760
-
-Every single member model and the ensemble stay strictly <= 15% Train-Test gap while showing
-textbook generalization (Test RMSE cleanly +0.12 to +0.17 above 5-fold CV RMSE) and zero fitted
-meta-weights (1/3 each).
-"""
-
 from __future__ import annotations
 
 import sys
@@ -64,7 +48,6 @@ LOCKED_MODEL_WEIGHTS: dict[str, float] = {
     "lightgbm": 1.0 / 3.0,
 }
 
-# Re-exported single-source-of-truth locked <= 15% relative-gap parameters.
 TUNED_HGBR_PARAMS: dict[str, Any] = dict(HGBR_TUNED_PARAMS)
 TUNED_CATBOOST_PARAMS: dict[str, Any] = dict(CATBOOST_TUNED_PARAMS)
 TUNED_LIGHTGBM_PARAMS: dict[str, Any] = dict(LIGHTGBM_TUNED_PARAMS)
@@ -106,7 +89,7 @@ class V2FinalEnsemble:
 
 
 def predict_final_adr(X: pd.DataFrame, fitted_model: V2FinalEnsemble) -> np.ndarray:
-    """Production ADR prediction with TA's hybrid zero-ADR business rule.
+    """Production ADR prediction with the hybrid zero-ADR business rule.
 
     Complementary bookings and 0-night bookings deterministically predict 0.0;
     all other bookings use the locked 3-model ensemble clipped to >= 0.0.

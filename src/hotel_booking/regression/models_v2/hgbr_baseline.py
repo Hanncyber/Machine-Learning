@@ -1,3 +1,11 @@
+"""Baseline Model: Untuned HistGradientBoostingRegressor with native categoricals on V2.
+
+Uses the self-contained 25-feature V2 preprocessor (``build_v2_native_categorical_preprocessor``)
+and ``HistGradientBoostingRegressor(categorical_features="from_dtype")`` with untuned defaults
+on pandas ``CategoricalDtype`` columns. Evaluated strictly via 5-fold KFold on
+``regression_v2_train.csv`` (held-out test split untouched).
+"""
+
 from __future__ import annotations
 
 import sys
@@ -6,8 +14,8 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
+from sklearn.ensemble import HistGradientBoostingRegressor
 from sklearn.pipeline import Pipeline
-from xgboost import XGBRegressor
 
 REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(REPO_ROOT) not in sys.path:
@@ -30,81 +38,60 @@ from hotel_booking.regression.preprocessing_v2 import (  # noqa: E402
     predict_adr_with_zero_rule,
 )
 
-MODEL_NAME = "XGBRegressor (Tuned, Native Cat)"
-DEFAULT_OUTPUT_PATH = V2_MODEL_RESULTS_DIR / "xgboost_tuned_eval_cv.json"
+MODEL_NAME = "HistGradientBoostingRegressor"
+DEFAULT_OUTPUT_PATH = V2_MODEL_RESULTS_DIR / "hgbr_baseline_cv.json"
 
-XGBOOST_TUNED_PARAMS: dict[str, Any] = {
-    "objective": "reg:squarederror",
-    "tree_method": "hist",
-    "enable_categorical": True,
-    "n_estimators": 1000,
-    "learning_rate": 0.03,
-    "max_depth": 6,
-    "min_child_weight": 35.0,
-    "subsample": 0.75,
-    "colsample_bytree": 0.55,
-    "reg_lambda": 30.0,
-    "reg_alpha": 3.0,
-    "gamma": 1.0,
-    "max_cat_to_onehot": 12,
-    "max_cat_threshold": 32,
+HGBR_BASELINE_PARAMS: dict[str, Any] = {
+    "categorical_features": "from_dtype",
     "random_state": DEFAULT_RANDOM_STATE,
-    "n_jobs": -1,
 }
 
 
-def build_xgboost_tuned_pipeline(
+def build_hgbr_baseline_pipeline(
     params: dict[str, Any] | None = None,
 ) -> Pipeline:
-    """Return an unfitted V2 tuned XGBoost pipeline using ``XGBRegressor(**params)``."""
-    effective_params = dict(XGBOOST_TUNED_PARAMS)
+    """Return an unfitted V2 baseline HGBR pipeline (native categoricals, untuned)."""
+    effective_params = dict(HGBR_BASELINE_PARAMS)
     if params:
         effective_params.update(params)
-    model = XGBRegressor(**effective_params)
     return Pipeline(
         [
             ("preprocessor", build_v2_native_categorical_preprocessor()),
-            ("model", model),
+            ("model", HistGradientBoostingRegressor(**effective_params)),
         ]
     )
 
 
-def predict_xgboost_tuned_adr(X: pd.DataFrame, fitted_pipeline: Pipeline) -> np.ndarray:
-    """Predict ADR using the hybrid business rule (Complementary / 0-night -> 0.0, else XGB)."""
+def predict_hgbr_adr(X: pd.DataFrame, fitted_pipeline: Pipeline) -> np.ndarray:
+    """Predict ADR with the hybrid rule (Complementary / 0-night -> 0.0, else HGBR)."""
     return predict_adr_with_zero_rule(X, fitted_pipeline)
 
 
-def run_xgboost_tuned_cv(
+def run_hgbr_baseline_cv(
     train_path: Path = V2_TRAIN_PATH,
     *,
-    params: dict[str, Any] | None = None,
     n_splits: int = DEFAULT_CV_FOLDS,
     random_state: int = DEFAULT_RANDOM_STATE,
     output_path: Path | None = DEFAULT_OUTPUT_PATH,
 ) -> dict[str, Any]:
-    """Run 5-fold KFold CV for tuned XGBoost strictly on the V2 training split."""
-    effective_params = dict(XGBOOST_TUNED_PARAMS)
-    if params:
-        effective_params.update(params)
-
+    """Run 5-fold KFold CV for baseline HGBR strictly on the V2 training split."""
     X, y = load_v2_train_xy(train_path)
     summary = run_v2_cv(
-        lambda: build_xgboost_tuned_pipeline(effective_params),
+        build_hgbr_baseline_pipeline,
         X,
         y,
         model_name=MODEL_NAME,
-        model_params=effective_params,
+        model_params=HGBR_BASELINE_PARAMS,
         n_splits=n_splits,
         random_state=random_state,
     )
-    summary["stage"] = "tuned_cv_eval"
     if output_path is not None:
         save_cv_summary(summary, output_path)
     return summary
 
 
 if __name__ == "__main__":
-    result = run_xgboost_tuned_cv()
+    result = run_hgbr_baseline_cv()
     m = result["metrics"]
     print(
         f"{result['model']} (5-fold CV, n={result['cv_protocol']['n_train_rows']}):\n"
